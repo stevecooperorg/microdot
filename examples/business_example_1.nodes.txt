@@ -1,0 +1,6 @@
+developers engaged in low-value work #SG_CURRENT
+no developer capacity to automate orders #SG_CURRENT
+printers need rebooting but everyone in IT is busy util 3pm #SG_BLOCKER
+orders need to be processed by hand #SG_CURRENT
+shipping labels generated once a day #SG_BLOCKER
+#customers get delivery too slowly #SG_RESULT

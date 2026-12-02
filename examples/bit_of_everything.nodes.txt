@@ -1,0 +1,6 @@
+init project $t=1d $cost=5 #SG_INIT
+quick next step $t=10m $cost=1 #SG_INIT
+rapid but hard $t=10m $cost=9 #SG_FAST
+slow and easy $t=1d $cost=1 #SG_SLOW
+rapid and easy $t=10m $cost=1 #SG_FAST
+end $t=1d $cost=1 #SG_END

@@ -571,6 +571,37 @@ impl Graph {
             .map(|(idx, _)| idx)
     }
 
+    /// Order nodes by distance from a source, treating each cycle as one group.
+    pub fn ordered_nodes(&self) -> Vec<&Node> {
+        let graph = self.to_petgraph().graph;
+        let mut depths = vec![None::<usize>; self.nodes.len()];
+        let mut groups = Vec::new();
+
+        // Kosaraju returns strongly connected components in reverse topological order.
+        for mut group in petgraph::algo::kosaraju_scc(&graph).into_iter().rev() {
+            let depth = group
+                .iter()
+                .flat_map(|&node| graph.neighbors_directed(node, petgraph::Incoming))
+                .filter_map(|parent| depths[parent.index()])
+                .map(|depth| depth + 1)
+                .max()
+                .unwrap_or(0);
+            for node in &group {
+                depths[node.index()] = Some(depth);
+            }
+            group.sort_unstable();
+            groups.push((depth, group));
+        }
+
+        // Petgraph indices follow insertion order, giving ties a stable order.
+        groups.sort_unstable_by_key(|(depth, group)| (*depth, group[0]));
+        groups
+            .into_iter()
+            .flat_map(|(_, group)| group)
+            .map(|index| &self.nodes[index.index()])
+            .collect()
+    }
+
     pub fn to_petgraph(&self) -> PGraph {
         let mut graph: PGraph = PGraph::new();
         let mut indexes = BTreeMap::new();

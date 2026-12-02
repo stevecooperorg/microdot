@@ -1,0 +1,8 @@
+developer writes code #SG_DEV
+developer commits code #SG_DEV
+developer raises PR #SG_DEV
+developer2 reviews PR #SG_DEV
+tester installs PR branch code into dev environment #SG_TEST
+tester tests PR branch code #SG_TEST
+tester approves PR #SG_TEST
+developer merges PR #SG_DEV

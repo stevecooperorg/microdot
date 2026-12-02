@@ -29,7 +29,7 @@ check:
 	cargo clippy -- -Dwarnings
 
 watch:
-	cargo watch --ignore "examples/*.log" --ignore "examples/*.svg" --ignore "examples/*.dot" --ignore "examples/*.json"  --why -x "test" -x "clippy -- -Dwarnings" -x "build"
+	cargo watch --ignore "examples/*.log" --ignore "examples/*.svg" --ignore "examples/*.dot" --ignore "examples/*.nodes.txt" --ignore "examples/*.json"  --why -x "test" -x "clippy -- -Dwarnings" -x "build"
 
 .PHONY: increment-docker-semver-tag
 increment-docker-semver-tag:

@@ -1,4 +1,5 @@
-use crate::graphviz::{compile, DisplayMode, GraphVizExporter};
+use crate::graphviz::compile;
+use crate::persist::save_graph_files;
 use crate::repl::repl;
 use crate::Interaction;
 use anyhow::{anyhow, Context, Result};
@@ -47,16 +48,9 @@ pub fn compile_input_string_content(text_file: PathBuf) -> PathBuf {
     let (reload_tx, _reload_rx) = mpsc::unbounded_channel();
     repl(&mut auto_interaction, &tmp_json, graph.clone(), reload_tx).expect("error in repl");
 
-    let temp_json = std::fs::read_to_string(&tmp_json).expect("could not read json file");
-    let final_json_path = text_file.with_extension("json");
-    write_if_different(final_json_path, temp_json).expect("could not write json file");
-
-    let mut exporter = GraphVizExporter::new(DisplayMode::Interactive);
     let graph = graph.read().unwrap();
-    let exported = exporter.export_dot(&graph);
-
-    let dot_file = text_file.with_extension("dot");
-    write_if_different(&dot_file, exported).expect("could not write dot file");
+    let dot_file = save_graph_files(&text_file.with_extension("json"), &graph)
+        .expect("could not save graph files");
 
     let log_file = text_file.with_extension("log");
     write_if_different(&log_file, auto_interaction.log()).expect("could not write log file");
