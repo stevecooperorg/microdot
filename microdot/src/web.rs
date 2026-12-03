@@ -26,21 +26,13 @@ pub async fn run_web_server(
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
     
     eprintln!("Serving on http://localhost:{}", port);
+    eprintln!("  http://localhost:{}/ serves the graph page", port);
     eprintln!("  http://localhost:{}/svg serves {}", port, svg_path.display());
-    eprintln!("  http://localhost:{}/html serves {}", port, html_path.display());
+    eprintln!("  http://localhost:{}/html serves the same page ({})", port, html_path.display());
     eprintln!("  http://localhost:{}/json serves {}", port, json_path.display());
     eprintln!("  http://localhost:{}/ws - WebSocket endpoint for hot reloading", port);
 
     let clients: Clients = Arc::new(Mutex::new(Vec::new()));
-
-    let html_handler = get(move || async {
-        let html = ImagePage::new("Microdot", "/svg");
-        html.render().map(|html_content| {
-            ([(axum::http::header::CONTENT_TYPE, "text/html")], html_content)
-        })
-            .map(|html_content| (StatusCode::OK, html_content))
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
-    });
 
     let ws_clients = clients.clone();
     let ws_handler = get(move |ws: WebSocketUpgrade| {
@@ -53,7 +45,8 @@ pub async fn run_web_server(
     let app = Router::new()
         .nest_service("/svg", ServeFile::new(svg_path))
         .nest_service("/json", ServeFile::new(json_path))
-        .nest_service("/html", html_handler)
+        .route("/", get(graph_page))
+        .route("/html", get(graph_page))
         .route("/ws", ws_handler)
         .with_state(clients.clone())
         .fallback(|| async { (StatusCode::NOT_FOUND, "Not Found") });
@@ -70,6 +63,15 @@ pub async fn run_web_server(
         .serve(app.into_make_service())
         .await
         .map_err(|e| e.into())
+}
+
+async fn graph_page() -> impl axum::response::IntoResponse {
+    let html = ImagePage::new("Microdot", "/svg");
+    html.render().map(|html_content| {
+        ([(axum::http::header::CONTENT_TYPE, "text/html")], html_content)
+    })
+        .map(|html_content| (StatusCode::OK, html_content))
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))
 }
 
 async fn handle_socket(socket: WebSocket, clients: Clients) {
@@ -209,6 +211,20 @@ mod tests {
         assert_eq!(json_response.status(), 200);
         let json_text = json_response.text().await.unwrap();
         assert_eq!(json_text, json_content);
+
+        let root_response = reqwest::get(&format!("http://localhost:{}/", port))
+            .await
+            .expect("Failed to fetch root");
+        assert_eq!(root_response.status(), 200);
+        let root_text = root_response.text().await.unwrap();
+
+        let html_response = reqwest::get(&format!("http://localhost:{}/html", port))
+            .await
+            .expect("Failed to fetch HTML page");
+        assert_eq!(html_response.status(), 200);
+        let html_text = html_response.text().await.unwrap();
+        assert_eq!(root_text, html_text);
+        assert!(root_text.contains("/svg"));
 
         // Clean up
         server_handle.abort();
