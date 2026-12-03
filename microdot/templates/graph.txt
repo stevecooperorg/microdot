@@ -1,7 +1,7 @@
 digraph {
 
     graph [fontname = "helvetica" rankdir="{{ rank_dir }}" ranksep={{ rank_separation }} nodesep={{ node_separation }}];
-    node [fontname = "helvetica" shape = "box" width={{ width }} height={{ node_height }} style=filled];
+    node [fontname = "helvetica" shape = "box" width={{ width }} height={{ node_height }} style=filled margin=0];
     edge [fontname = "helvetica" penwidth=3 color="{{ edge_color }}"];
 
 {{ inner_content }}

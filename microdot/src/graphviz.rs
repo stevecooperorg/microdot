@@ -184,10 +184,15 @@ impl Exporter for GraphVizExporter {
             hash_tags.push(model);
         }
 
-        let colspan: usize = if hash_tags.is_empty() {
-            1
+        let (width_in, height_in) = self.node_box_inches();
+        // Graphviz HTML WIDTH and HEIGHT are in points. The node width and
+        // height attributes are the same size in inches.
+        let table_width = inches_to_points(width_in);
+        let table_height = inches_to_points(height_in);
+        let valign = if hash_tags.is_empty() {
+            "MIDDLE"
         } else {
-            hash_tags.len()
+            "BOTTOM"
         };
 
         let label_vm = NodeHtmlLabelViewModel {
@@ -195,8 +200,10 @@ impl Exporter for GraphVizExporter {
             label: escape_label(&label_text),
             label_wrapped: to_dot_label_string(&label_text),
             hash_tags,
-            colspan,
             bgcolor,
+            table_width,
+            table_height,
+            valign: valign.to_string(),
         };
 
         let target = match subgraph {
@@ -323,11 +330,7 @@ impl GraphVizExporter {
         let edge_color = ColorScheme::normal().get_stroke_color();
         let inner_content = self.build();
 
-        let width = if self.direction.to_bool() {
-            self.render_options.node_width_horizontal
-        } else {
-            self.render_options.node_width_vertical
-        };
+        let (width, _) = self.node_box_inches();
         let vm = GraphViewModel {
             rank_dir,
             edge_color,
@@ -339,6 +342,19 @@ impl GraphVizExporter {
         };
         vm.render().unwrap()
     }
+
+    fn node_box_inches(&self) -> (f32, f32) {
+        let width = if self.direction.to_bool() {
+            self.render_options.node_width_horizontal
+        } else {
+            self.render_options.node_width_vertical
+        };
+        (width, self.render_options.node_height)
+    }
+}
+
+fn inches_to_points(inches: f32) -> u32 {
+    (inches * 72.0).round() as u32
 }
 
 fn to_dot_label_string(label: &str) -> String {
@@ -392,9 +408,14 @@ struct NodeHtmlLabelViewModel {
     id: String,
     label: String,
     label_wrapped: String,
-    colspan: usize,
     hash_tags: Vec<HashTagViewModel>,
     bgcolor: Color,
+    /// Minimum table width in points, matching the node width.
+    table_width: u32,
+    /// Minimum table height in points, matching the node height.
+    table_height: u32,
+    /// BOTTOM when the node has tags, so the bars sit on the border.
+    valign: String,
 }
 
 #[derive(Template)]
@@ -616,11 +637,137 @@ mod tests {
                     label: "#hash2".into(),
                 },
             ],
-            colspan: 2,
             bgcolor: Colors::white(),
+            table_width: 180,
+            table_height: 72,
+            valign: "BOTTOM".into(),
         };
 
-        println!("{}", label.render().unwrap());
+        let rendered = label.render().unwrap();
+        assert!(rendered.contains(r#"WIDTH="180""#));
+        assert!(rendered.contains(r#"CELLPADDING="8""#));
+        assert!(rendered.contains(r#"VALIGN="BOTTOM""#));
+        assert!(!rendered.contains("COLSPAN"));
+    }
+
+    #[test]
+    fn tag_bars_reach_the_node_edges() {
+        let label = NodeHtmlLabelViewModel {
+            id: "n1".into(),
+            label: "short".into(),
+            label_wrapped: to_dot_label_string("short"),
+            hash_tags: vec![
+                HashTagViewModel {
+                    bgcolor: Color::from_rgb(255, 146, 146),
+                    label: "#TAG1".into(),
+                },
+                HashTagViewModel {
+                    bgcolor: Color::from_rgb(104, 199, 255),
+                    label: "t=10 minutes".into(),
+                },
+            ],
+            bgcolor: Colors::white(),
+            table_width: 180,
+            table_height: 72,
+            valign: "BOTTOM".into(),
+        };
+
+        let dot = format!(
+            r#"digraph {{
+                node [fontname="helvetica" shape=box style=filled margin=0 width=2.5 height=1];
+                {}
+            }}"#,
+            label.render().unwrap()
+        );
+        let svg = dot::DotCompiler::compile_dot_str(&dot).expect("graphviz svg");
+        let node = svg_node_polygons(&svg, "n1");
+        let tags: Vec<_> = node
+            .iter()
+            .filter(|poly| poly.fill != "#ffffff" && poly.fill != "white")
+            .collect();
+        assert_eq!(tags.len(), 2, "expected one polygon per tag, svg:\n{svg}");
+
+        let shape = &node[0];
+        for tag in &tags {
+            assert!(
+                (tag.x0 - shape.x0).abs() < 1.0 && (tag.x1 - shape.x1).abs() < 1.0,
+                "tag {} does not span the node width: {:?} vs {:?}",
+                tag.fill,
+                tag,
+                shape
+            );
+        }
+        let bottom = tags
+            .iter()
+            .max_by(|a, b| a.y1.partial_cmp(&b.y1).unwrap())
+            .unwrap();
+        assert!(
+            (bottom.y1 - shape.y1).abs() < 1.0,
+            "bottom tag does not meet the node border: {:?} vs {:?}",
+            bottom,
+            shape
+        );
+
+        let text_x = svg_text_x(&svg, "short").expect("label text");
+        assert!(
+            text_x - shape.x0 >= 6.0,
+            "label text should stay inset from the border, x={text_x} node={}",
+            shape.x0
+        );
+    }
+
+    #[derive(Debug)]
+    struct SvgPoly {
+        fill: String,
+        x0: f32,
+        x1: f32,
+        y1: f32,
+    }
+
+    fn svg_node_polygons(svg: &str, id: &str) -> Vec<SvgPoly> {
+        let marker = format!("<title>{id}</title>");
+        let start = svg.find(&marker).expect("node title");
+        let rest = &svg[start..];
+        let end = rest.find("</g>").expect("node group");
+        let body = &rest[..end];
+        let mut polys = Vec::new();
+        for chunk in body.split("<polygon").skip(1) {
+            let attrs = chunk.split("/>").next().unwrap_or(chunk);
+            let fill = attr(attrs, "fill").unwrap_or_default();
+            let points = attr(attrs, "points").expect("polygon points");
+            let mut xs = Vec::new();
+            let mut ys = Vec::new();
+            for tok in points.split_whitespace() {
+                let (x, y) = tok.split_once(',').expect("point");
+                xs.push(x.parse::<f32>().unwrap());
+                ys.push(y.parse::<f32>().unwrap());
+            }
+            polys.push(SvgPoly {
+                fill,
+                x0: xs.iter().copied().fold(f32::MAX, f32::min),
+                x1: xs.iter().copied().fold(f32::MIN, f32::max),
+                y1: ys.iter().copied().fold(f32::MIN, f32::max),
+            });
+        }
+        polys
+    }
+
+    fn svg_text_x(svg: &str, text: &str) -> Option<f32> {
+        for chunk in svg.split("<text").skip(1) {
+            if chunk.contains(text) {
+                let attrs = chunk.split('>').next().unwrap_or(chunk);
+                return attr(attrs, "x").and_then(|v| v.parse().ok());
+            }
+        }
+        None
+    }
+
+    fn attr(attrs: &str, name: &str) -> Option<String> {
+        let key = format!("{name}=\"");
+        let start = attrs.find(&key)? + key.len();
+        let rest = &attrs[start..];
+        let end = rest.find('"')?;
+        Some(rest[..end].to_string())
     }
 
     #[test]
