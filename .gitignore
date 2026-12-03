@@ -26,3 +26,5 @@ test_data/*.png
 *.db
 .beads-credential-key
 .beads/proxieddb/
+
+out/
