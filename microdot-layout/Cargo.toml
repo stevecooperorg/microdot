@@ -1,0 +1,8 @@
+[package]
+name = "microdot-layout"
+version = "0.1.0"
+edition = "2021"
+description = "Layered layout geometry for directed petgraph graphs"
+
+[dependencies]
+petgraph.workspace = true
