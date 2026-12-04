@@ -1,0 +1,12 @@
+[package]
+name = "microdot-compose"
+version = "0.1.0"
+edition = "2021"
+description = "Measured, renderer-independent composition of text, images and shapes"
+
+[dependencies]
+rustybuzz = "0.14"
+unicode-bidi = "0.3"
+unicode-linebreak = "0.1"
+unicode-script = "0.5"
+unicode-segmentation = "1"

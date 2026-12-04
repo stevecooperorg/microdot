@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" width="480" height="240">
+  <title>Northern ridge at sunrise</title>
+  <rect width="480" height="240" fill="#f7d6b1"/>
+  <circle cx="355" cy="80" r="41" fill="#fff2ce"/>
+  <path d="M0 126 62 96 100 105 173 66 226 103 269 84 321 113 376 89 430 109 480 77V240H0Z" fill="#bfa398"/>
+  <path d="m0 154 66-29 41 17 80-48 55 38 53-25 66 33 72-28 47 19v109H0Z" fill="#907e78"/>
+  <path d="m0 179 86-32 53 21 86-46 57 24 42-12 71 33 85-23v96H0Z" fill="#506b66"/>
+  <path d="M0 210q110-60 215-20t265-19v69H0Z" fill="#254947"/>
+  <path d="M145 240q6-15 35-24t3-16q-6-3 1-7-17 4-7 10t-15 11q-41 12-42 26Z" fill="#d7ab7f"/>
+</svg>

@@ -1,0 +1,14 @@
+[package]
+name = "microdot-nodes"
+version = "0.1.0"
+edition = "2021"
+description = "Microdot's Rust-authored node designs"
+
+[dependencies]
+microdot-compose = { path = "../microdot-compose" }
+
+[dev-dependencies]
+microdot-layout = { path = "../microdot-layout" }
+petgraph.workspace = true
+ttf-parser = "0.21"
+base64 = "0.22"
