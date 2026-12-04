@@ -33,7 +33,6 @@ impl MenuGroup {
             MenuGroup::File => &[
                 MenuAction::Save,
                 MenuAction::ShowSvg,
-                MenuAction::PrintDot,
                 MenuAction::PrintJson,
                 MenuAction::Quit,
             ],
@@ -70,7 +69,6 @@ impl MenuGroup {
 pub enum MenuAction {
     Save,
     ShowSvg,
-    PrintDot,
     PrintJson,
     Quit,
     Insert,
@@ -99,7 +97,6 @@ impl MenuAction {
         match self {
             MenuAction::Save => "Save",
             MenuAction::ShowSvg => "Show SVG",
-            MenuAction::PrintDot => "Print DOT",
             MenuAction::PrintJson => "Print JSON",
             MenuAction::Quit => "Quit  q",
             MenuAction::Insert => "Insert node  i",

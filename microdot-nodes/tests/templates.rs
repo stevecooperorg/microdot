@@ -189,3 +189,31 @@ fn oversized_badge_places_id_below_the_image() {
     assert!(id_lines.len() > 1);
     assert!(id_lines.iter().all(|&y| y >= image.y + image.height));
 }
+
+#[test]
+fn repeated_tags_use_the_same_palette_color_across_templates() {
+    let fonts = fonts();
+    let node = content();
+    let tag_color = |template: Template| {
+        let card = template
+            .compose(&node, ViewContext::default(), FAMILIES, &fonts)
+            .unwrap();
+        let index = card
+            .items
+            .iter()
+            .position(|item| matches!(item, Paint::Text(run) if run.text == "blocked"))
+            .unwrap();
+        match &card.items[index - 1] {
+            Paint::Shape { color, .. } => *color,
+            other => panic!("expected tag background, got {other:?}"),
+        }
+    };
+    assert_eq!(tag_color(Template::Business), tag_color(Template::Story));
+    let (r, g, b) = microdot_colors::colors::color_for_name("blocked")
+        .interpolate(microdot_colors::colors::Colors::white(), 0.72)
+        .to_rgb();
+    assert_eq!(
+        tag_color(Template::Business),
+        microdot_compose::Color::rgb(r, g, b)
+    );
+}

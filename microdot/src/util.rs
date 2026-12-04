@@ -1,5 +1,4 @@
-use crate::graphviz::compile;
-use crate::persist::save_graph_files;
+use crate::persist::persist_graph;
 use crate::repl::repl;
 use crate::Interaction;
 use anyhow::{anyhow, Context, Result};
@@ -41,22 +40,18 @@ pub fn compile_input_string_content(text_file: PathBuf) -> PathBuf {
     let text_content = std::fs::read_to_string(&text_file).expect("could not read file");
     let lines: VecDeque<_> = text_content.lines().map(|l| l.to_string()).collect();
     let mut auto_interaction = AutoInteraction::new(lines);
-    let tmp_json = dirs::cache_dir()
-        .unwrap_or_else(|| PathBuf::from("/tmp"))
-        .join(text_file.file_name().unwrap());
+    let tmp_dir = tempfile::tempdir().expect("create temporary graph directory");
+    let tmp_json = tmp_dir.path().join("graph.json");
 
     let (reload_tx, _reload_rx) = mpsc::unbounded_channel();
     repl(&mut auto_interaction, &tmp_json, graph.clone(), reload_tx).expect("error in repl");
 
     let graph = graph.read().unwrap();
-    let dot_file = save_graph_files(&text_file.with_extension("json"), &graph)
+    persist_graph(&text_file.with_extension("json"), &graph, true, None)
         .expect("could not save graph files");
 
     let log_file = text_file.with_extension("log");
     write_if_different(&log_file, auto_interaction.log()).expect("could not write log file");
-
-    compile(&dot_file)
-        .unwrap_or_else(|e| panic!("Could not compile '{}': {}", dot_file.to_string_lossy(), e));
 
     log_file
 }

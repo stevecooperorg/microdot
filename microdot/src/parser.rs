@@ -60,10 +60,6 @@ fn show_help<'a>() -> Parser<'a, u8, ()> {
     (keyword(b"help") | keyword(b"h")).discard()
 }
 
-fn print_dot<'a>() -> Parser<'a, u8, ()> {
-    (keyword(b"print") | keyword(b"p")).discard()
-}
-
 fn print_json<'a>() -> Parser<'a, u8, ()> {
     (keyword(b"json") | keyword(b"j")).discard()
 }
@@ -280,10 +276,6 @@ pub fn parse_line(line: Line) -> Command {
         return Command::ShowHelp;
     }
 
-    if let Ok(()) = print_dot().parse(text) {
-        return Command::PrintDot;
-    }
-
     if let Ok(()) = print_json().parse(text) {
         return Command::PrintJson;
     }
@@ -389,8 +381,6 @@ mod tests {
         assert_consumes_all![insert_node(), b"i foo", "foo"];
         assert_consumes_all![lr(), b"lr"];
         assert_consumes_all![rl(), b"rl"];
-        assert_consumes_all![print_dot(), b"p", ()];
-        assert_consumes_all![print_dot(), b"print", ()];
         assert_consumes_all![print_json(), b"j", ()];
         assert_consumes_all![print_json(), b"json", ()];
         assert_consumes_all![save(), b"save", ()];
@@ -418,7 +408,6 @@ mod tests {
 
         assert_parse_command!("h", Command::ShowHelp);
 
-        assert_parse_command!("p", Command::PrintDot);
 
         assert_parse_command!("j", Command::PrintJson);
 

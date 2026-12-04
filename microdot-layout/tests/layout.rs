@@ -139,6 +139,45 @@ fn validate(graph: &DiGraph<Size, usize>, options: &LayoutOptions, drawing: &Lay
     // A renderer may draw edges after boxes. No segment may pass through
     // any node, the measured label of any edge, or a cluster title.
     for (id, edge) in &drawing.edges {
+        let mut previous = edge.points[0];
+        for curve in &edge.curves {
+            assert_eq!(curve.start, previous);
+            for p in [curve.start, curve.control1, curve.control2, curve.end] {
+                assert!(has_point(drawing.bounds, p));
+            }
+            for step in 1..=32 {
+                let t = f64::from(step) / 32.;
+                let u = 1. - t;
+                let coordinate = |a, b, c, d| {
+                    u * u * u * a + 3. * u * u * t * b + 3. * u * t * t * c + t * t * t * d
+                };
+                let p = Point {
+                    x: coordinate(
+                        curve.start.x,
+                        curve.control1.x,
+                        curve.control2.x,
+                        curve.end.x,
+                    ),
+                    y: coordinate(
+                        curve.start.y,
+                        curve.control1.y,
+                        curve.control2.y,
+                        curve.end.y,
+                    ),
+                };
+                for r in &occupied {
+                    assert!(
+                        !(p.x > r.x + EPS
+                            && p.x < r.right() - EPS
+                            && p.y > r.y + EPS
+                            && p.y < r.bottom() - EPS),
+                        "curve on edge {id:?} enters {r:?}"
+                    );
+                }
+            }
+            previous = curve.end;
+        }
+        assert_eq!(Some(&previous), edge.points.last());
         for &rect in &occupied {
             for segment in edge.points.windows(2) {
                 assert!(
@@ -350,4 +389,118 @@ fn invalid_measurements_and_membership_report_the_offending_index() {
         title: None,
     });
     assert_eq!(run(&opt), LayoutError::RepeatedClusterMember(0));
+}
+
+#[test]
+fn cluster_decoration_separates_external_ranks_only() {
+    let mut graph = DiGraph::<(), ()>::new();
+    let nodes: Vec<_> = (0..4).map(|_| graph.add_node(())).collect();
+    for pair in nodes.windows(2) {
+        graph.add_edge(pair[0], pair[1], ());
+    }
+    for direction in [Direction::TopToBottom, Direction::LeftToRight] {
+        let interval = |rect: Rect| match direction {
+            Direction::TopToBottom => (rect.y, rect.bottom()),
+            Direction::LeftToRight => (rect.x, rect.right()),
+        };
+        let mut options = LayoutOptions {
+            direction,
+            ..Default::default()
+        };
+        let size = |_| Size::new(32., 24.);
+        let plain = layout(&graph, &options, size).unwrap();
+        let gap = interval(plain.nodes[&nodes[1]]).0 - interval(plain.nodes[&nodes[0]]).1;
+        for title in [None, Some(Size::new(240., 100.))] {
+            options.clusters = vec![Cluster {
+                nodes: nodes[1..3].to_vec(),
+                title,
+            }];
+            let drawing = layout(&graph, &options, size).unwrap();
+            let (start, end) = interval(drawing.clusters[0].bounds);
+            let node = |i: usize| interval(drawing.nodes[&nodes[i]]);
+            assert_eq!(start - node(0).1, gap);
+            assert_eq!(node(3).0 - end, gap);
+            assert_eq!(node(2).0 - node(1).1, gap);
+        }
+    }
+}
+
+#[test]
+fn clusters_on_distinct_ranks_can_share_a_column() {
+    let mut graph = DiGraph::<(), ()>::new();
+    let source = graph.add_node(());
+    let branch_a = graph.add_node(());
+    let branch_b = graph.add_node(());
+    let sink = graph.add_node(());
+    for (a, b) in [
+        (source, branch_a),
+        (source, branch_b),
+        (branch_a, sink),
+        (branch_b, sink),
+    ] {
+        graph.add_edge(a, b, ());
+    }
+    for direction in [Direction::TopToBottom, Direction::LeftToRight] {
+        let options = LayoutOptions {
+            direction,
+            clusters: [source, branch_a, branch_b, sink]
+                .iter()
+                .map(|&node| Cluster {
+                    nodes: vec![node],
+                    title: Some(Size::new(20., 10.)),
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let drawing = layout(&graph, &options, |_| Size::new(50., 30.)).unwrap();
+        let cross = |r: Rect| {
+            if direction == Direction::TopToBottom {
+                (r.x, r.right())
+            } else {
+                (r.y, r.bottom())
+            }
+        };
+        let overlap = |a: Rect, b: Rect| {
+            let (a0, a1) = cross(a);
+            let (b0, b1) = cross(b);
+            a0 < b1 && b0 < a1
+        };
+        let clusters = &drawing.clusters;
+        assert!(!overlap(clusters[1].bounds, clusters[2].bounds));
+        assert!(
+            overlap(clusters[0].bounds, clusters[1].bounds)
+                || overlap(clusters[0].bounds, clusters[2].bounds)
+        );
+        assert!(
+            overlap(clusters[3].bounds, clusters[1].bounds)
+                || overlap(clusters[3].bounds, clusters[2].bounds)
+        );
+    }
+}
+
+#[test]
+fn balances_symmetric_branch_and_merge() {
+    let mut graph = DiGraph::<(), ()>::new();
+    let n: Vec<_> = (0..4).map(|_| graph.add_node(())).collect();
+    for (a, b) in [(0, 1), (0, 2), (1, 3), (2, 3)] {
+        graph.add_edge(n[a], n[b], ());
+    }
+    for direction in [Direction::TopToBottom, Direction::LeftToRight] {
+        let options = LayoutOptions {
+            direction,
+            ..Default::default()
+        };
+        let drawing = layout(&graph, &options, |_| Size::new(40., 40.)).unwrap();
+        let cross = |id| {
+            let p = drawing.nodes[&id].center();
+            if direction == Direction::TopToBottom {
+                p.x
+            } else {
+                p.y
+            }
+        };
+        let midpoint = (cross(n[1]) + cross(n[2])) / 2.;
+        assert!((cross(n[0]) - midpoint).abs() <= 1.);
+        assert!((cross(n[3]) - midpoint).abs() <= 1.);
+    }
 }

@@ -1,4 +1,4 @@
-# Microdot - a REPL and terminal ui for dot and graphviz
+# Microdot - an interactive graph editor
 
 [docs in github pages](https://stevecooperorg.github.io/microdot/)
 
@@ -11,8 +11,6 @@ It might also be useful for business analysis, where we examine how problems in 
 ![Business Example](./examples/business_example_1.svg)
 
 This kind of diagram is really useful, but tooling to help you make it is pretty hard to come by. Especially if you're not a programer.
-
-There is a tool called graphviz, which makes these diagrams, which use the [Dot](https://graphviz.org/doc/info/lang.html) language to create these kinds of diagram. It's a system that is widely supported, but frankly becomes really hard to manage once you get above about ten nodes. Beyond that things get tricky: since you write node names and edges using long human names, things like a rename can get really annoyingly complex, with lots of find/replace over a file that's just too noisy.
 
 I've written `microdot` to make this simpler and more interactive. It's a command-line tool you can start to build up the graph node by node, and edge by edge.
 
@@ -128,7 +126,7 @@ CTRL-D
 - /searchterm         - search for <searchterm> and highlight matching nodes
  ```
 
-This REPL-style app makes editing a large graph easy and interactive. It outputs `dot`, and compiles it to `svg` if you have graphviz installed and on your path. Importantly it defaults to a 'draft mode' output so you can see those node IDs;
+Microdot measures its node templates, lays out the graph and writes SVG directly. Use `j` to print the editable JSON.
 
 ## Orientation
 
@@ -139,7 +137,7 @@ This REPL-style app makes editing a large graph easy and interactive. It outputs
 - tb                  - Change the orientation of the graph to top to bottom
 ```
 
-In draft mode, the IDs of nodes and edges are included. This means we render a version where every node and edge can be referred to by a very short ID, like `n34` or `e16`. This makes it really easy to do things like delete an edge that shouldn't exist, rename a node, or insert a new node onto an edge. The operations that are hard when manually writing dot files.
+In draft mode, the IDs of nodes and edges are included. This means we render a version where every node and edge can be referred to by a very short ID, like `n34` or `e16`. This makes it really easy to do things like delete an edge that shouldn't exist, rename a node, or insert a new node onto an edge.
 
 # Quitting
 

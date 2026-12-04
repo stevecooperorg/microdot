@@ -1,7 +1,5 @@
-//! Route between successive rank waypoints. Most pairs have direct visibility.
-//! For blocked pairs, obstacle sides define a finite rectilinear visibility grid.
+//! Route edges along shortest paths through visible obstacle corners.
 use crate::{Point, Rect};
-use std::collections::{HashMap, VecDeque};
 
 fn point(x: f64, y: f64) -> Point {
     Point { x, y }
@@ -31,80 +29,63 @@ fn clear(a: Point, b: Point, obstacles: &[Rect]) -> bool {
     !obstacles.iter().any(|&r| blocked(a, b, r))
 }
 
-fn axis(start: f64, end: f64, limits: impl Iterator<Item = [f64; 2]>) -> Vec<f64> {
-    let mut coordinates = vec![start, end];
-    coordinates.extend(limits.flatten());
-    coordinates.sort_by(f64::total_cmp);
-    coordinates.dedup_by(|a, b| *a == *b);
-    coordinates
-}
-
-fn detour(start: Point, end: Point, obstacles: &[Rect]) -> Vec<Point> {
-    let xs = axis(start.x, end.x, obstacles.iter().map(|r| [r.x, r.right()]));
-    let ys = axis(start.y, end.y, obstacles.iter().map(|r| [r.y, r.bottom()]));
-    let index = |values: &[f64], v: f64| {
-        values
-            .binary_search_by(|w| w.partial_cmp(&v).unwrap())
-            .unwrap()
-    };
-    let cell = |p: Point| (index(&xs, p.x), index(&ys, p.y));
-    let coord = |(x, y): (usize, usize)| point(xs[x], ys[y]);
-    let source = cell(start);
-    let target = cell(end);
-    let mut parent = HashMap::from([(source, source)]);
-    let mut queue = VecDeque::from([source]);
-    while let Some((x, y)) = queue.pop_front() {
-        if (x, y) == target {
+// A shortest path around axis-aligned rectangles bends only at their corners.
+// Dijkstra on the visibility graph minimises Euclidean length, not bend count.
+fn connect(points: &mut Vec<Point>, end: Point, obstacles: &[Rect]) {
+    let start = *points.last().unwrap();
+    if start == end {
+        return;
+    }
+    if clear(start, end, obstacles) {
+        points.push(end);
+        return;
+    }
+    let mut vertices = vec![start, end];
+    for r in obstacles {
+        vertices.extend([
+            point(r.x, r.y),
+            point(r.right(), r.y),
+            point(r.x, r.bottom()),
+            point(r.right(), r.bottom()),
+        ]);
+    }
+    let n = vertices.len();
+    let mut distances = vec![f64::INFINITY; n];
+    let mut previous = vec![usize::MAX; n];
+    let mut visited = vec![false; n];
+    distances[0] = 0.;
+    for _ in 0..n {
+        let Some(current) = (0..n)
+            .filter(|&i| !visited[i] && distances[i].is_finite())
+            .min_by(|&a, &b| distances[a].total_cmp(&distances[b]))
+        else {
+            break;
+        };
+        if current == 1 {
             break;
         }
-        for next in [
-            (x.wrapping_sub(1), y),
-            (x + 1, y),
-            (x, y.wrapping_sub(1)),
-            (x, y + 1),
-        ] {
-            if next.0 >= xs.len() || next.1 >= ys.len() || parent.contains_key(&next) {
+        visited[current] = true;
+        for next in 1..n {
+            if visited[next] || !clear(vertices[current], vertices[next], obstacles) {
                 continue;
             }
-            if clear(coord((x, y)), coord(next), obstacles) {
-                parent.insert(next, (x, y));
-                queue.push_back(next);
+            let a = vertices[current];
+            let b = vertices[next];
+            let candidate = distances[current] + (a.x - b.x).hypot(a.y - b.y);
+            if candidate < distances[next] {
+                distances[next] = candidate;
+                previous[next] = current;
             }
         }
     }
-    // Placement separates the obstacle interiors, so their boundaries always
-    // provide a path between any two unoccupied endpoints.
-    let mut current = target;
-    let mut result = Vec::new();
-    while current != source {
-        result.push(coord(current));
-        current = parent[&current];
+    assert!(distances[1].is_finite(), "no route between edge endpoints");
+    let mut route = Vec::new();
+    let mut current = 1;
+    while current != 0 {
+        route.push(vertices[current]);
+        current = previous[current];
     }
-    result.reverse();
-    result
-}
-
-fn connect(points: &mut Vec<Point>, b: Point, obstacles: &[Rect]) {
-    let a = *points.last().unwrap();
-    if a == b {
-        return;
-    }
-    if clear(a, b, obstacles) {
-        points.push(b);
-        return;
-    }
-    let middle = (a.y + b.y) / 2.0;
-    for (c, d) in [
-        (point(a.x, middle), point(b.x, middle)),
-        (point(a.x, b.y), b),
-        (point(b.x, a.y), b),
-    ] {
-        if clear(a, c, obstacles) && clear(c, d, obstacles) && clear(d, b, obstacles) {
-            points.extend([c, d, b]);
-            return;
-        }
-    }
-    points.extend(detour(a, b, obstacles));
+    points.extend(route.into_iter().rev());
 }
 
 fn loop_points(r: Rect, label: Option<Rect>) -> Vec<Point> {
@@ -152,15 +133,6 @@ pub(crate) fn route(
             source.center().x,
             if down { source.bottom() } else { source.y },
         )];
-        for &v in &path[1..path.len() - 1] {
-            let r = rects[v];
-            // The labelled virtual vertex occupies a whole rectangle on its
-            // rank. Pass just to its left, leaving clearance for its content.
-            anchors.push(point(
-                if r.width == 0.0 { r.x } else { r.x - 4.0 },
-                r.center().y,
-            ));
-        }
         anchors.push(point(
             target.center().x,
             if down { target.y } else { target.bottom() },
@@ -196,6 +168,17 @@ pub(crate) fn route(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shortest_detour_uses_visible_corners() {
+        let wall = Rect { x: 4., y: -2., width: 2., height: 4. };
+        let mut result = vec![point(0., 0.)];
+        connect(&mut result, point(10., 0.), &[wall]);
+        let length: f64 = result.windows(2)
+            .map(|pair| (pair[1].x - pair[0].x).hypot(pair[1].y - pair[0].y))
+            .sum();
+        assert!((length - (2. * 20_f64.sqrt() + 2.)).abs() < 1e-9);
+    }
 
     #[test]
     fn detours_around_blocked_straight_line_and_both_elbows() {

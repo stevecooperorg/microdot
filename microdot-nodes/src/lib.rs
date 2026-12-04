@@ -178,12 +178,18 @@ impl Card<'_> {
         text(value, self.families.text, size, weight, color)
     }
 
-    fn tags(&self, color: Color, fill: Color) -> Option<Element> {
+    fn tags(&self) -> Option<Element> {
         let tags: Vec<_> = self
             .node
             .tags
             .iter()
-            .map(|tag| pill(self.body_text(tag, 11., 500, color), fill))
+            .map(|tag| {
+                let palette = microdot_colors::colors::color_for_name(tag);
+                let (r, g, b) = palette
+                    .interpolate(microdot_colors::colors::Colors::white(), 0.72)
+                    .to_rgb();
+                pill(self.body_text(tag, 11., 600, INK), Color::rgb(r, g, b))
+            })
             .collect();
         (!tags.is_empty()).then(|| Element::row(tags, 5.))
     }
@@ -213,7 +219,7 @@ impl Card<'_> {
                 .collect();
             fields.push(Element::column(facts, 4.));
         }
-        if let Some(tags) = self.tags(accent, Color::rgb(222, 239, 234)) {
+        if let Some(tags) = self.tags() {
             fields.push(tags);
         }
         Element::column(fields, 9.)
@@ -273,7 +279,7 @@ impl Card<'_> {
             600,
             accent,
         ));
-        if let Some(tags) = self.tags(accent, Color::rgb(242, 226, 207)) {
+        if let Some(tags) = self.tags() {
             body.push(tags);
         }
         for (name, value) in &self.node.variables {

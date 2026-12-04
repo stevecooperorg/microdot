@@ -539,7 +539,6 @@ impl App {
                 false
             }
             MenuAction::ShowSvg => self.apply_command(Command::Show),
-            MenuAction::PrintDot => self.apply_command(Command::PrintDot),
             MenuAction::PrintJson => self.apply_command(Command::PrintJson),
             MenuAction::Quit => {
                 if self.dirty {

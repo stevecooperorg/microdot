@@ -272,7 +272,7 @@ fn move_focus(app: &mut App, delta: isize) {
         Focus::Edges => app.move_edge_cursor(delta),
         Focus::Graph => {
             let _ = delta;
-            // Graphviz owns layout; Relayout is available from the View menu.
+            // Microdot computes the layout; Relayout is available from the View menu.
         }
     }
 }

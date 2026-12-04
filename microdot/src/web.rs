@@ -2,13 +2,28 @@ use axum::{http::StatusCode, Router};
 use std::net::SocketAddr;
 use std::path::Path;
 use tower_http::services::ServeFile;
-use crate::graphviz::ImagePage;
 use askama::Template;
 use axum::extract::ws::{WebSocket, WebSocketUpgrade, Message};
 use axum::routing::get;
 use std::sync::{Arc, Mutex};
 use futures::{StreamExt, SinkExt};
 use tokio::sync::mpsc::UnboundedReceiver;
+
+#[derive(Template)]
+#[template(path = "image_page.html")]
+struct ImagePage {
+    image_title: String,
+    image_url: String,
+}
+
+impl ImagePage {
+    pub fn new(image_title: impl Into<String>, image_url: impl Into<String>) -> Self {
+        Self {
+            image_title: image_title.into(),
+            image_url: image_url.into(),
+        }
+    }
+}
 
 // Shared state for websocket clients
 pub type Clients = Arc<Mutex<Vec<tokio::sync::mpsc::UnboundedSender<Message>>>>;

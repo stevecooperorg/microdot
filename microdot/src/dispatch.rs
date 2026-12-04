@@ -1,6 +1,5 @@
 //! Shared command dispatch for the REPL and TUI.
 
-use crate::graphviz::{DisplayMode, GraphVizExporter};
 use crate::json::JsonExporter;
 use crate::svg;
 use crate::Command;
@@ -53,14 +52,6 @@ pub fn dispatch_command(
                 std::fs::canonicalize(&svg_file).unwrap_or_else(|_| svg_file.to_path_buf());
             let result = svg::open_in_gapplin(&svg_file);
             DispatchResult::default().msg(result.to_string())
-        }
-        Command::PrintDot => {
-            let graph = graph.read().unwrap();
-            let mut exporter = GraphVizExporter::new(DisplayMode::Interactive);
-            let out = exporter.export_dot(&graph);
-            DispatchResult::default()
-                .msg(out)
-                .msg("Dot printed")
         }
         Command::PrintJson => {
             let graph = graph.read().unwrap();

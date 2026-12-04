@@ -1,6 +1,4 @@
-DEFAULT_DOT=$(HOME)/microdot_graph.dot
 DEFAULT_JSON=$(HOME)/microdot_graph.json
-DEFAULT_SVG=$(HOME)/microdot_graph.svg
 
 .PHONY: all
 all: build test docker-build
@@ -29,7 +27,7 @@ check:
 	cargo clippy -- -Dwarnings
 
 watch:
-	cargo watch --ignore "examples/*.log" --ignore "examples/*.svg" --ignore "examples/*.dot" --ignore "examples/*.nodes.txt" --ignore "examples/*.json"  --why -x "test" -x "clippy -- -Dwarnings" -x "build"
+	cargo watch --ignore "examples/*.log" --ignore "examples/*.svg" --ignore "examples/*.nodes.txt" --ignore "examples/*.json"  --why -x "test" -x "clippy -- -Dwarnings" -x "build"
 
 .PHONY: increment-docker-semver-tag
 increment-docker-semver-tag:
@@ -39,9 +37,6 @@ build: target/debug/microdot
 
 test:
 	cargo test
-
-dot:
-	dot "$(DEFAULT_DOT)" -Tsvg -o "$(DEFAULT_SVG)"
 
 docker-build: build
 	export $$(cat .env | xargs) && docker buildx bake

@@ -1,4 +1,4 @@
-//! Small display-list painter used only by the preview test.
+//! SVG painter for shaped text, images and geometry in a measured composition.
 use microdot_compose::{Color, Composition, FontCollection, Paint, Rect, Shape};
 use std::fmt::Write;
 use ttf_parser::{Face, GlyphId, OutlineBuilder};
@@ -53,6 +53,7 @@ pub fn paint(
     name: &str,
     image_uri: impl Fn(&str) -> String,
 ) -> String {
+    let name = escape(name);
     let mut out = String::new();
     for (i, item) in card.items.iter().enumerate() {
         match item {

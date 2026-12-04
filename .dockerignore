@@ -1,7 +1,9 @@
 **
-
-!/microdot
-!/microdot-core
-!/microdot-colors
-!/manage_semver
-!/Cargo.toml
+!Cargo.toml
+!Cargo.lock
+!manage_semver/
+!manage_semver/**
+!microdot/
+!microdot/**
+!microdot-*/
+!microdot-*/**

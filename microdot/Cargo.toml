@@ -19,23 +19,24 @@ axum-server.workspace = true
 anyhow.workspace = true
 askama.workspace = true
 clap.workspace = true
-command-macros.workspace = true
 dirs.workspace = true
 futures.workspace = true
-hyphenation.workspace = true
 lazy_static.workspace = true
 md5.workspace = true
-microdot-core = { path = "../microdot-core" }
 microdot-colors = { path = "../microdot-colors" }
+microdot-compose = { path = "../microdot-compose" }
+microdot-nodes = { path = "../microdot-nodes" }
+microdot-layout = { path = "../microdot-layout" }
+petgraph.workspace = true
+microdot-core = { path = "../microdot-core" }
 once_cell.workspace = true
 pom.workspace = true
 regex.workspace = true
-resvg.workspace = true
+microdot-svg = { path = "../microdot-svg" }
 rustyline-derive.workspace = true
 rustyline.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-textwrap.workspace = true
 tokio.workspace = true
 tower.workspace = true
 tower-http.workspace = true
@@ -44,7 +45,9 @@ ratatui.workspace = true
 crossterm.workspace = true
 microdot-termgraph = { path = "../microdot-termgraph" }
 
-[dev-dependencies]
-reqwest = "0.12.23"
 tempfile.workspace = true
+
+[dev-dependencies]
+resvg.workspace = true
+reqwest = "0.12.23"
 tokio-tungstenite = "0.27.0"

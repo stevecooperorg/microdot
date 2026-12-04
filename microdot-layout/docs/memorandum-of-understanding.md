@@ -23,7 +23,7 @@ Edges with the same source and target may follow the same polyline. Each remains
 
 Each edge has at most one label, placed alongside its route. Source-end and target-end labels are outside v1. The caller supplies the label’s measured width and height. Layout reserves space for it and returns its placed rectangle alongside the polyline under the original edge index. The rectangle retains the supplied dimensions in both flow directions. The renderer draws the label. This applies to self-loops and parallel edges as well.
 
-Every edge route is a polyline. Its first and last points are the source and target attachment points, and any intermediate points are bends. Every segment stays outside the interior of every node rectangle other than the edge’s source and target. The final segment gives the renderer the arrowhead direction.
+Each edge exposes its routed polyline and a connected sequence of cubic Bézier segments. Both run from the source attachment point to the target attachment point. Curves stay clear of node interiors, measured edge labels, and cluster titles. Tight passages can retain straight segments or sharp bends. The final tangent gives the renderer the arrowhead direction.
 
 Version 1 accepts directed cycles, including self-loops. Before ranking, the engine traverses the non-loop edges of its working graph depth first. An edge to a node on the active search path is a back edge. The engine reverses it in the working graph for layout. Every returned route follows the original edge direction, including edges that point back toward an earlier rank. A self-loop leaves its node’s rectangle and returns to its boundary.
 

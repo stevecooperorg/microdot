@@ -1,4 +1,4 @@
-//! Positioned graph scene — layout is external (e.g. Graphviz).
+//! Positioned graph scene — layout is supplied by the caller.
 
 use crate::style::{EdgeStyle, NodeStyle};
 
@@ -33,11 +33,31 @@ pub struct PlacedEdge {
     pub parallel_offset: i32,
 }
 
+/// Character-cell waypoints and optional text position from the layout engine.
+#[derive(Debug, Clone)]
+pub struct CellRoute {
+    pub points: Vec<(usize, usize)>,
+    pub label_at: Option<(usize, usize)>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ClusterBox {
+    pub color: ratatui::style::Color,
+    pub left: usize,
+    pub top: usize,
+    pub right: usize,
+    pub bottom: usize,
+    pub title: String,
+    pub title_at: Option<(usize, usize)>,
+}
+
 /// Fully positioned scene ready for terminal rendering.
 #[derive(Debug, Clone, Default)]
 pub struct Scene {
     pub nodes: Vec<PlacedNode>,
     pub edges: Vec<PlacedEdge>,
+    pub routes: std::collections::HashMap<String, CellRoute>,
+    pub clusters: Vec<ClusterBox>,
     pub label_mode: LabelMode,
     pub padding: usize,
 }

@@ -80,7 +80,7 @@ fn event_loop(
         if !event::poll(Duration::from_millis(200)).context("poll")? {
             if app.dirty {
                 dirty_ticks += 1;
-                // Debounce: persist JSON/DOT (and SVG) after ~1s idle while dirty.
+                // Debounce: persist JSON and SVG after ~1s idle while dirty.
                 if dirty_ticks >= 5 {
                     app.persist(true);
                     dirty_ticks = 0;

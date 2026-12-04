@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 use tokio::sync::mpsc;
 
-/// a REPL and terminal ui for dot and graphviz
+/// an interactive graph editor with native SVG rendering
 #[derive(Parser, Debug)]
 #[clap(author, version, about, long_about = None)]
 struct Opts {
@@ -66,7 +66,7 @@ impl GetNodeLabel for GraphGetNodeLabel {
 
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
-    eprintln!("Microdot: a REPL and terminal ui for dot and graphviz.");
+    eprintln!("Microdot: an interactive graph editor with native SVG rendering.");
     let opts = Opts::parse();
     let history = opts.history();
     let json_file = opts.file();

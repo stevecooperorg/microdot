@@ -18,6 +18,15 @@ pub(crate) struct Constraint {
 /// Absolute positions are arbitrary up to translation of each component.
 /// The caller chooses units such that the resulting positions fit in an i64.
 pub(crate) fn solve(n: usize, edges: &[Constraint]) -> Vec<i64> {
+    solve_inner(n, edges, false)
+}
+
+/// Balance zero-cost cuts after minimisation for horizontal positioning.
+pub(crate) fn solve_balanced(n: usize, edges: &[Constraint]) -> Vec<i64> {
+    solve_inner(n, edges, true)
+}
+
+fn solve_inner(n: usize, edges: &[Constraint], balance_positions: bool) -> Vec<i64> {
     // A zero-cost arc from a common root to every vertex fixes the lower bound
     // at zero. Any feasible drawing can meet that bound by translation. This
     // also gives isolated vertices and disconnected components a single basis.
@@ -69,6 +78,40 @@ pub(crate) fn solve(n: usize, edges: &[Constraint]) -> Vec<i64> {
         }
         basic[leaving] = false;
         basic[entering] = true;
+    }
+
+    if balance_positions {
+        let tree = Tree::from_basis(&arcs, &basic, root);
+        let mut slopes = balance.clone();
+        for &child in tree.order[1..].iter().rev() {
+            slopes[tree.parent[child]] += slopes[child];
+        }
+        for &child in &tree.order[1..] {
+            if slopes[child] != 0 {
+                continue;
+            }
+            let subtree = tree.subtree(child);
+            let edge = &arcs[tree.parent_arc[child]];
+            let direction = if edge.to == child { 1 } else { -1 };
+            let slack = arcs
+                .iter()
+                .filter(|arc| {
+                    let from_inside = subtree.contains(&tree.preorder[arc.from]);
+                    let to_inside = subtree.contains(&tree.preorder[arc.to]);
+                    if direction > 0 {
+                        from_inside && !to_inside
+                    } else {
+                        to_inside && !from_inside
+                    }
+                })
+                .map(|arc| position[arc.to] - position[arc.from] - i128::from(arc.min))
+                .min();
+            if let Some(step) = slack {
+                for &vertex in &tree.order[subtree] {
+                    position[vertex] += direction * (step / 2);
+                }
+            }
+        }
     }
 
     position[..n]
@@ -241,6 +284,12 @@ mod tests {
                     cost(&positions, &edges)
                 })
                 .min();
+            let balanced = solve_balanced(4, &edges);
+            assert_eq!(
+                cost(&balanced, &edges),
+                best,
+                "balanced {balanced:?}, {edges:?}"
+            );
             let positions = solve(4, &edges);
             assert_eq!(cost(&positions, &edges), best, "{positions:?}, {edges:?}");
         }

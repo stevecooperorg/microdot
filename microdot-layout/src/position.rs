@@ -2,7 +2,7 @@
 //! auxiliary simplex problem. Cluster intervals divide each rank into bands.
 
 use crate::layers::Layers;
-use crate::simplex::{solve, Constraint};
+use crate::simplex::{solve_balanced, Constraint};
 use crate::{Direction, Rect, Size};
 
 const NODE_GAP: f64 = 20.0;
@@ -20,6 +20,8 @@ struct Borders {
     left: usize,
     right: usize,
     left_inset: f64,
+    first_rank: usize,
+    last_rank: usize,
 }
 
 struct Horizontal {
@@ -72,8 +74,20 @@ fn cluster_bands(
         }
         let left = horizontal.variable();
         let right = horizontal.variable();
-        if let Some(previous) = bands.last() {
-            horizontal.separate(previous.right, left, NODE_GAP, 0);
+        let first_rank = layers
+            .rows
+            .iter()
+            .position(|row| row.iter().any(|&n| groups[n] == Some(group)))
+            .unwrap();
+        let last_rank = layers
+            .rows
+            .iter()
+            .rposition(|row| row.iter().any(|&n| groups[n] == Some(group)))
+            .unwrap();
+        for previous in &bands {
+            if previous.first_rank <= last_rank && first_rank <= previous.last_rank {
+                horizontal.separate(previous.right, left, NODE_GAP, 0);
+            }
         }
         let mut left_inset = PADDING;
         let mut min_width = 2.0 * PADDING;
@@ -89,6 +103,8 @@ fn cluster_bands(
             left,
             right,
             left_inset,
+            first_rank,
+            last_rank,
         });
     }
     (bands, band_of)
@@ -97,6 +113,7 @@ fn cluster_bands(
 fn constrain_rank(
     horizontal: &mut Horizontal,
     row: &[usize],
+    rank: usize,
     sizes: &[Size],
     groups: &[Option<usize>],
     bands: &[Borders],
@@ -104,12 +121,17 @@ fn constrain_rank(
 ) {
     // Odd slots hold clusters and even slots the gaps between them. Keep
     // free nodes in the gap after their nearest preceding cluster.
+    let active: Vec<usize> = bands
+        .iter()
+        .enumerate()
+        .filter_map(|(i, b)| (b.first_rank <= rank && rank <= b.last_rank).then_some(i))
+        .collect();
     let mut free_slot = 0;
     let mut ordered = Vec::with_capacity(row.len());
     for &node in row {
         let slot = match groups[node].and_then(|group| band_of[group]) {
             Some(band) => {
-                let slot = 2 * band + 1;
+                let slot = 2 * active.iter().position(|&i| i == band).unwrap() + 1;
                 free_slot = free_slot.max(slot + 1);
                 slot
             }
@@ -128,19 +150,19 @@ fn constrain_rank(
         }
         let band = slot / 2;
         if slot % 2 == 1 {
-            let b = bands[band];
+            let b = bands[active[band]];
             horizontal.separate(b.left, first, b.left_inset + sizes[first].width / 2.0, 0);
             horizontal.separate(last, b.right, sizes[last].width / 2.0 + PADDING, 0);
         } else {
             if band > 0 {
                 horizontal.separate(
-                    bands[band - 1].right,
+                    bands[active[band - 1]].right,
                     first,
                     NODE_GAP + sizes[first].width / 2.0,
                     0,
                 );
             }
-            if let Some(b) = bands.get(band) {
+            if let Some(b) = active.get(band).map(|&i| &bands[i]) {
                 horizontal.separate(last, b.left, sizes[last].width / 2.0 + NODE_GAP, 0);
             }
         }
@@ -159,15 +181,15 @@ pub(crate) fn place(
         constraints: Vec::new(),
     };
     let (bands, band_of) = cluster_bands(&mut horizontal, layers, groups, titles, direction);
-    for row in &layers.rows {
-        constrain_rank(&mut horizontal, row, sizes, groups, &bands, &band_of);
+    for (rank, row) in layers.rows.iter().enumerate() {
+        constrain_rank(&mut horizontal, row, rank, sizes, groups, &bands, &band_of);
     }
     for path in &layers.paths {
         for pair in path.windows(2) {
             horizontal.align(pair[0], pair[1]);
         }
     }
-    let x = solve(horizontal.variables, &horizontal.constraints);
+    let x = solve_balanced(horizontal.variables, &horizontal.constraints);
     let mut rects: Vec<_> = sizes
         .iter()
         .enumerate()
@@ -178,36 +200,39 @@ pub(crate) fn place(
             height: size.height,
         })
         .collect();
-    let mut vertical_extents = vec![(f64::INFINITY, f64::NEG_INFINITY); bands.len()];
-    let mut top = 0.0;
-    for row in &layers.rows {
-        let height = row.iter().map(|&v| sizes[v].height).fold(0.0, f64::max);
-        for &v in row {
-            let rect = &mut rects[v];
-            rect.y = top + (height - rect.height) / 2.0;
-            if let Some(band) = groups[v].and_then(|g| band_of[g]) {
-                let (lo, hi) = &mut vertical_extents[band];
-                *lo = lo.min(rect.y);
-                *hi = hi.max(rect.y + rect.height);
-            }
-        }
-        top += height + RANK_GAP;
-    }
+    let spans = place_ranks(&layers.rows, &mut rects, groups, titles, direction);
 
     let mut cluster_rects = vec![None; titles.len()];
     let mut title_rects = vec![None; titles.len()];
     for (group, band) in band_of.into_iter().enumerate() {
         let Some(band) = band else { continue };
         let b = bands[band];
-        let (lo, hi) = vertical_extents[band];
-        let mut cluster = Rect {
+        let span = &spans[group];
+        let (lo, hi) = (span.top, span.bottom);
+        let (leading, trailing) = cluster_insets(hi - lo, titles[group], direction);
+        let cluster = Rect {
             x: x[b.left] as f64,
-            y: lo - PADDING,
+            y: lo - leading,
             width: (x[b.right] - x[b.left]) as f64,
-            height: hi - lo + 2.0 * PADDING,
+            height: hi - lo + leading + trailing,
         };
         if let Some(size) = titles[group] {
-            title_rects[group] = Some(reserve_title(&mut cluster, size, direction));
+            let (x, y) = match direction {
+                Direction::TopToBottom => (
+                    cluster.x + (cluster.width - size.width) / 2.,
+                    cluster.y + PADDING,
+                ),
+                Direction::LeftToRight => (
+                    cluster.x + PADDING,
+                    cluster.y + (cluster.height - size.height) / 2.,
+                ),
+            };
+            title_rects[group] = Some(Rect {
+                x,
+                y,
+                width: size.width,
+                height: size.height,
+            });
         }
         cluster_rects[group] = Some(cluster);
     }
@@ -218,32 +243,82 @@ pub(crate) fn place(
     }
 }
 
+struct ClusterSpan {
+    first: usize,
+    last: usize,
+    top: f64,
+    bottom: f64,
+}
+
+// Measure undecorated rows first. Only the part of a cluster extending past
+// its first or last row consumes extra space between ranks. Side-by-side
+// clusters share that space, so take the maximum overhang on each side.
+fn place_ranks(
+    rows: &[Vec<usize>],
+    rects: &mut [Rect],
+    groups: &[Option<usize>],
+    titles: &[Option<Size>],
+    direction: Direction,
+) -> Vec<ClusterSpan> {
+    let mut spans: Vec<_> = titles
+        .iter()
+        .map(|_| ClusterSpan {
+            first: usize::MAX,
+            last: 0,
+            top: f64::INFINITY,
+            bottom: f64::NEG_INFINITY,
+        })
+        .collect();
+    let mut limits = Vec::with_capacity(rows.len());
+    let mut top = 0.;
+    for (rank, row) in rows.iter().enumerate() {
+        let height = row.iter().map(|&v| rects[v].height).fold(0., f64::max);
+        for &v in row {
+            let rect = &mut rects[v];
+            rect.y = top + (height - rect.height) / 2.;
+            if let Some(group) = groups[v] {
+                let span = &mut spans[group];
+                span.first = span.first.min(rank);
+                span.last = rank;
+                span.top = span.top.min(rect.y);
+                span.bottom = span.bottom.max(rect.bottom());
+            }
+        }
+        limits.push((top, top + height));
+        top += height + RANK_GAP;
+    }
+
+    let mut before = vec![0_f64; rows.len()];
+    let mut after = before.clone();
+    for (span, &title) in spans.iter().zip(titles) {
+        let (leading, trailing) = cluster_insets(span.bottom - span.top, title, direction);
+        before[span.first] = before[span.first].max(limits[span.first].0 - (span.top - leading));
+        after[span.last] = after[span.last].max(span.bottom + trailing - limits[span.last].1);
+    }
+    let mut offset = 0.;
+    for (rank, row) in rows.iter().enumerate() {
+        offset += before[rank];
+        for &v in row {
+            rects[v].y += offset;
+        }
+        before[rank] = offset;
+        offset += after[rank];
+    }
+    for span in &mut spans {
+        span.top += before[span.first];
+        span.bottom += before[span.last];
+    }
+    spans
+}
+
 /// Canonical left becomes the top after the left-to-right transpose.
-fn reserve_title(cluster: &mut Rect, size: Size, direction: Direction) -> Rect {
-    let (x, y) = match direction {
-        Direction::TopToBottom => {
-            let header = PADDING + size.height;
-            cluster.y -= header;
-            cluster.height += header;
-            (
-                cluster.x + (cluster.width - size.width) / 2.0,
-                cluster.y + PADDING,
-            )
+fn cluster_insets(content_height: f64, title: Option<Size>, direction: Direction) -> (f64, f64) {
+    match (title, direction) {
+        (Some(size), Direction::TopToBottom) => (2. * PADDING + size.height, PADDING),
+        (Some(size), Direction::LeftToRight) => {
+            let inset = PADDING + (size.height - content_height).max(0.) / 2.;
+            (inset, inset)
         }
-        Direction::LeftToRight => {
-            let extra = (size.height + 2.0 * PADDING - cluster.height).max(0.0);
-            cluster.y -= extra / 2.0;
-            cluster.height += extra;
-            (
-                cluster.x + PADDING,
-                cluster.y + (cluster.height - size.height) / 2.0,
-            )
-        }
-    };
-    Rect {
-        x,
-        y,
-        width: size.width,
-        height: size.height,
+        _ => (PADDING, PADDING),
     }
 }

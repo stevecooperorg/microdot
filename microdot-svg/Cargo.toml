@@ -1,0 +1,9 @@
+[package]
+name = "microdot-svg"
+version = "0.1.0"
+edition = "2021"
+description = "SVG painting for measured Microdot compositions"
+
+[dependencies]
+microdot-compose = { path = "../microdot-compose" }
+ttf-parser = "0.21"

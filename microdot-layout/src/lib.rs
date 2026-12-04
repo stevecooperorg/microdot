@@ -16,6 +16,8 @@
 //! assert_eq!(drawing.edges[&edge].label.unwrap().width, 32.0);
 //! # Ok::<(), microdot_layout::LayoutError>(())
 //! ```
+mod curves;
+pub use curves::CubicBezier;
 mod geometry;
 mod layers;
 mod position;
@@ -62,7 +64,21 @@ impl<Ix: IndexType> Default for LayoutOptions<Ix> {
 pub struct EdgeLayout {
     /// Boundary-to-boundary polyline in original source-to-target order.
     pub points: Vec<Point>,
+    /// Obstacle-aware, connected cubic segments in the same source-to-target order.
+    pub curves: Vec<CubicBezier>,
     pub label: Option<Rect>,
+}
+
+impl EdgeLayout {
+    /// Reverse both representations of the route while preserving the label.
+    pub fn reverse(&mut self) {
+        self.points.reverse();
+        self.curves.reverse();
+        for curve in &mut self.curves {
+            std::mem::swap(&mut curve.start, &mut curve.end);
+            std::mem::swap(&mut curve.control1, &mut curve.control2);
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -198,7 +214,15 @@ pub fn layout<N, E, Ix: IndexType>(
         let path = &layers.paths[e.index()];
         let label = layers.labels[e.index()].map(|id| rects[id]);
         let points = routing::route(path, rects, label, &obstacles);
-        drawing.edges.insert(e, EdgeLayout { points, label });
+        let curves = curves::fit(&points, &obstacles);
+        drawing.edges.insert(
+            e,
+            EdgeLayout {
+                points,
+                curves,
+                label,
+            },
+        );
     }
     drawing.finish(direction);
     Ok(drawing)

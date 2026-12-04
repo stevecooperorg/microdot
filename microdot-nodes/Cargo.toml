@@ -5,10 +5,11 @@ edition = "2021"
 description = "Microdot's Rust-authored node designs"
 
 [dependencies]
+microdot-colors = { path = "../microdot-colors" }
 microdot-compose = { path = "../microdot-compose" }
 
 [dev-dependencies]
 microdot-layout = { path = "../microdot-layout" }
 petgraph.workspace = true
-ttf-parser = "0.21"
+microdot-svg = { path = "../microdot-svg" }
 base64 = "0.22"

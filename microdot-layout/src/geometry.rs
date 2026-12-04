@@ -110,6 +110,10 @@ impl<Ix: IndexType> Layout<Ix> {
             for p in &mut edge.points {
                 *p = point(*p);
             }
+            // All controls lie within the original route bounds.
+            for curve in &mut edge.curves {
+                *curve = curve.map(point);
+            }
             if let Some(r) = &mut edge.label {
                 rect(r);
             }

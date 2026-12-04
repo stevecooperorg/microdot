@@ -1,46 +1,18 @@
 //! Regenerate with `cargo test -p microdot-nodes --test render_previews`.
-#[path = "preview/svg.rs"]
-mod svg;
+#[path = "preview/fonts.rs"]
+mod fonts;
+use microdot_svg as svg;
 
 use base64::{engine::general_purpose::STANDARD, Engine};
-use microdot_compose::{FontCollection, ImageAsset, Size};
+use microdot_compose::{ImageAsset, Size};
 use microdot_nodes::{Families, NodeContent, Template, ViewContext};
 use std::{fmt::Write, fs, path::Path};
-
-fn preview_fonts() -> FontCollection {
-    let mut fonts = FontCollection::default();
-    let system = Path::new("/System/Library/Fonts/Supplemental");
-    for (family, regular, bold) in [
-        ("Body", "Arial.ttf", "Arial Bold.ttf"),
-        ("Headline", "Georgia.ttf", "Georgia Bold.ttf"),
-    ] {
-        // Use the local sans/serif pairing when available. The repository
-        // fixture keeps the test runnable on hosts without system fonts.
-        if system.join(regular).is_file() && system.join(bold).is_file() {
-            for (weight, file) in [(400, regular), (700, bold)] {
-                fonts
-                    .add(family, weight, fs::read(system.join(file)).unwrap(), 0)
-                    .unwrap();
-            }
-        } else {
-            fonts
-                .add(
-                    family,
-                    400,
-                    include_bytes!("../../microdot-compose/tests/fonts/Tuffy.ttf").to_vec(),
-                    0,
-                )
-                .unwrap();
-        }
-    }
-    fonts
-}
 
 #[test]
 fn render_template_previews() {
     let out = Path::new(env!("CARGO_MANIFEST_DIR")).join("../out/node-previews");
     fs::create_dir_all(&out).unwrap();
-    let fonts = preview_fonts();
+    let fonts = fonts::preview_fonts();
     let families = Families {
         text: "Body",
         display: "Headline",

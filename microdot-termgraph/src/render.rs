@@ -51,14 +51,14 @@ pub fn render_scene(scene: &Scene) -> CharGrid {
         .collect();
 
     let pad = scene.padding;
-    let max_x = nodes
+    let mut max_x = nodes
         .iter()
         .map(|n| n.x + n.width)
         .max()
         .unwrap_or(0)
         .saturating_add(pad)
         .max(1);
-    let max_y = nodes
+    let mut max_y = nodes
         .iter()
         .map(|n| n.y + n.height)
         .max()
@@ -66,10 +66,42 @@ pub fn render_scene(scene: &Scene) -> CharGrid {
         .saturating_add(pad)
         .max(1);
 
+    for route in scene.routes.values() {
+        for &(x, y) in &route.points {
+            max_x = max_x.max(x + 1 + pad);
+            max_y = max_y.max(y + 1 + pad);
+        }
+    }
+    for edge in &scene.edges {
+        if let Some((x,y)) = scene.routes.get(&edge.id).and_then(|r| r.label_at) {
+            max_x = max_x.max(x + edge.label.chars().count() + pad);
+            max_y = max_y.max(y + 1 + pad);
+        }
+    }
+    for cluster in &scene.clusters {
+        max_x = max_x.max(cluster.right + 1 + pad);
+        max_y = max_y.max(cluster.bottom + 1 + pad);
+    }
     let mut grid = CharGrid::new(max_x, max_y);
     let edge_chars = EdgeChars::default();
 
+    for c in &scene.clusters {
+        let color = c.color;
+        for y in [c.top, c.bottom] {
+            grid.draw_hline(c.left, y, c.right - c.left + 1, '─', color);
+        }
+        for x in [c.left, c.right] {
+            grid.draw_vline(x, c.top, c.bottom - c.top + 1, '│', color);
+        }
+        if let Some((x,y)) = c.title_at {
+            grid.draw_text(x,y,&c.title,color);
+        }
+    }
     for edge in &scene.edges {
+        if let Some(route) = scene.routes.get(&edge.id) {
+            draw_cell_route(&mut grid, edge, route);
+            continue;
+        }
         render_edge(&mut grid, edge, &nodes, &edge_chars);
     }
     for node in &nodes {
@@ -77,6 +109,37 @@ pub fn render_scene(scene: &Scene) -> CharGrid {
     }
 
     grid
+}
+
+fn draw_cell_route(grid: &mut CharGrid, edge: &PlacedEdge, route: &crate::CellRoute) {
+    let mut arrow = None;
+    for pair in route.points.windows(2) {
+        let ((x,y),(end_x,end_y)) = (pair[0],pair[1]);
+        let dx = end_x as isize - x as isize;
+        let dy = end_y as isize - y as isize;
+        let steps = dx.unsigned_abs().max(dy.unsigned_abs());
+        if steps == 0 { continue; }
+        let (line, tip) = if dx.unsigned_abs() > dy.unsigned_abs() * 2 {
+            ('─', if dx > 0 { '→' } else { '←' })
+        } else if dy.unsigned_abs() > dx.unsigned_abs() * 2 {
+            ('│', if dy > 0 { '↓' } else { '↑' })
+        } else if dx.signum() == dy.signum() {
+            ('╲', if dx > 0 { '↘' } else { '↖' })
+        } else {
+            ('╱', if dx > 0 { '↗' } else { '↙' })
+        };
+        for step in 0..=steps {
+            let t = step as f64 / steps as f64;
+            grid.set_char((x as f64+t*dx as f64).round() as usize,(y as f64+t*dy as f64).round() as usize,line,edge.style.line_color);
+        }
+        arrow = Some((end_x,end_y,tip));
+    }
+    if let Some((x,y,tip)) = arrow {
+        grid.set_char(x,y,tip,edge.style.line_color);
+    }
+    if let Some((x,y)) = route.label_at {
+        grid.draw_text(x,y,&edge.label,edge.style.text_color);
+    }
 }
 
 struct PreparedNode {

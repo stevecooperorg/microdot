@@ -16,20 +16,12 @@ pub fn repl<I: Interaction>(
     graph: Arc<RwLock<Graph>>,
     reload_tx: UnboundedSender<()>,
 ) -> Result<()> {
+    let msg = persist_locked(json_file, &graph, interaction.should_compile(), Some(&reload_tx))?;
+    if interaction.should_compile() {
+        interaction.log(msg);
+    }
     loop {
         let readline = interaction.read(">> ");
-
-        // when we start, make sure the existing pic is up to date.
-        let msg = persist_locked(
-            json_file,
-            &graph,
-            interaction.should_compile(),
-            Some(&reload_tx),
-        )?;
-        if interaction.should_compile() {
-            interaction.log(msg);
-        }
-
         let dirty = match readline {
             Ok(line) => {
                 interaction.add_history(line.as_str());

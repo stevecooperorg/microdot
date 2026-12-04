@@ -207,10 +207,15 @@ impl ColorScheme {
     }
 
     fn from_entry(i: usize) -> Self {
-        let content = include_str!("./palettes.txt");
-        let reader = PaletteReader {};
-        let palettes = reader.read(content).expect("couldn't read palette");
-        let palette = palettes.get(PALETTE_NAME).unwrap();
+        static PALETTE: std::sync::LazyLock<crate::palettes::Palette> =
+            std::sync::LazyLock::new(|| {
+                PaletteReader {}
+                    .read(include_str!("./palettes.txt"))
+                    .expect("couldn't read palette")
+                    .get(PALETTE_NAME)
+                    .expect("palette exists")
+            });
+        let palette = &*PALETTE;
 
         let stroke_color = palette.get_stroke_color();
         let fill_color = palette.get_fill_color(i);
@@ -296,5 +301,32 @@ mod tests {
         assert_eq!(l, 50.0);
         let actual = Color::from_hsl(h, s, l);
         assert_eq!(actual, color);
+    }
+}
+
+/// Select the existing palette by the same name hash used by Microdot tags.
+pub fn color_for_name(name: &str) -> Color {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    name.hash(&mut hasher);
+    ColorScheme::series(hasher.finish() as usize).get_fill_color()
+}
+
+#[cfg(test)]
+mod name_palette_tests {
+    use super::*;
+    use std::hash::{Hash, Hasher};
+
+    #[test]
+    fn name_colors_use_existing_hash_and_palette() {
+        for name in ["#Water", "#Water", "#Soil", "Fieldwork"] {
+            let mut hash = std::collections::hash_map::DefaultHasher::new();
+            name.hash(&mut hash);
+            assert_eq!(
+                color_for_name(name),
+                ColorScheme::series(hash.finish() as usize).get_fill_color()
+            );
+        }
+        assert_ne!(color_for_name("#Water"), color_for_name("#Soil"));
     }
 }
