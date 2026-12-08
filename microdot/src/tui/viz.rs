@@ -3,7 +3,7 @@
 use super::theme::Theme;
 use crate::graph_layout::{layout_graph, GraphDrawing};
 use crate::svg::{FAMILIES, FONTS};
-use microdot_nodes::{DisplayMode, Template};
+use microdot_nodes::DisplayMode;
 use microdot_core::graph::Graph;
 use microdot_core::Id;
 use microdot_termgraph::{
@@ -61,7 +61,7 @@ impl VizState {
             return;
         }
 
-        match layout_graph(graph, Template::Business, DisplayMode::Interactive, FAMILIES, &FONTS) {
+        match layout_graph(graph, crate::node_composition::template_for_style(graph.style()), DisplayMode::Interactive, FAMILIES, &FONTS) {
             Ok(layout) => {
                 self.scene = Some(scene_from_layout(
                     graph,

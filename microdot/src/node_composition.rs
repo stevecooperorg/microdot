@@ -61,3 +61,12 @@ pub fn compose_nodes(
         })
         .collect()
 }
+
+/// The application keeps style choice in the graph and delegates design to templates.
+pub fn template_for_style(style: microdot_core::NodeStyle) -> Template {
+    match style {
+        microdot_core::NodeStyle::Business => Template::Business,
+        microdot_core::NodeStyle::Story => Template::Story,
+        microdot_core::NodeStyle::Compact => Template::Compact,
+    }
+}

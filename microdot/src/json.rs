@@ -1,7 +1,7 @@
 use anyhow::Result;
 use microdot_core::exporter::{Exporter, NodeHighlight};
 use microdot_core::graph::Graph;
-use microdot_core::{Direction, Id, Label};
+use microdot_core::{Direction, Id, Label, NodeStyle};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -51,7 +51,8 @@ impl JsonExporter {
         let value = json! {{
         "nodes": self.nodes,
         "edges": self.edges,
-        "direction": self.direction
+        "direction": self.direction,
+        "style": graph.style()
         }};
         serde_json::to_string_pretty(&value).expect("could not serialise json")
     }
@@ -78,6 +79,7 @@ struct JsonGraph {
     nodes: Vec<JsonNode>,
     edges: Vec<JsonEdge>,
     direction: Direction,
+    style: NodeStyle,
 }
 
 impl<'de> Deserialize<'de> for JsonGraph {
@@ -93,6 +95,8 @@ impl<'de> Deserialize<'de> for JsonGraph {
             is_left_right: Option<bool>,
             #[serde(default)]
             direction: Option<Direction>,
+            #[serde(default)]
+            style: NodeStyle,
         }
 
         let helper = JsonGraphHelper::deserialize(deserializer)?;
@@ -116,6 +120,7 @@ impl<'de> Deserialize<'de> for JsonGraph {
             nodes: helper.nodes,
             edges: helper.edges,
             direction,
+            style: helper.style,
         })
     }
 }
@@ -134,6 +139,7 @@ impl JsonImporter {
         let mut graph = Graph::new();
 
         graph.set_direction(value.direction);
+        graph.set_style(value.style);
 
         for node in &value.nodes {
             let (new_id, _) = graph.insert_node(node.label.clone());

@@ -51,5 +51,6 @@
       "id": "n5",
       "label": "printers need rebooting but everyone in IT is busy util 3pm #SG_BLOCKER"
     }
-  ]
+  ],
+  "style": "business"
 }

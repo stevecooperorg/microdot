@@ -82,6 +82,7 @@ pub struct App {
     pub menu_open: bool,
     pub menu_group: usize,
     pub menu_item: usize,
+    pub style_menu_open: bool,
     pub show_help: bool,
     pub last_search: Option<String>,
     pub viz: VizState,
@@ -113,6 +114,7 @@ impl App {
             menu_open: false,
             menu_group: 0,
             menu_item: 0,
+            style_menu_open: false,
             show_help: false,
             last_search: None,
             viz: VizState::new(theme),
@@ -593,6 +595,15 @@ impl App {
                 self.open_draft(DraftKind::Cost);
                 false
             }
+            MenuAction::Styles => {
+                self.menu_open = true;
+                self.style_menu_open = true;
+                self.menu_item = 0;
+                false
+            }
+            MenuAction::StyleBusiness => self.apply_command(Command::Style { name: "business".into() }),
+            MenuAction::StyleStory => self.apply_command(Command::Style { name: "story".into() }),
+            MenuAction::StyleCompact => self.apply_command(Command::Style { name: "compact".into() }),
             MenuAction::Relayout => {
                 self.viz.mark_structure_changed();
                 self.rebuild_viz();
@@ -619,7 +630,11 @@ impl App {
     }
 
     pub fn active_menu_items(&self) -> &'static [MenuAction] {
-        MenuGroup::ALL[self.menu_group].items()
+        if self.style_menu_open {
+            super::menu::STYLE_ITEMS
+        } else {
+            MenuGroup::ALL[self.menu_group].items()
+        }
     }
 
     pub fn draft_prompt(&self) -> &'static str {

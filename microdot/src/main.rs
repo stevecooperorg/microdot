@@ -1,6 +1,7 @@
 use clap::{Parser, ValueHint};
 use libmicrodot::helper::{GetNodeLabel, MicrodotHelper};
 use libmicrodot::json::JsonImporter;
+use libmicrodot::persist::persist_graph;
 use libmicrodot::repl::repl;
 use libmicrodot::web::run_web_server;
 use microdot_core::graph::*;
@@ -77,6 +78,8 @@ async fn main() -> Result<(), anyhow::Error> {
     };
 
     let graph = load_graph_if_exists(&json_file)?;
+    // Prepare the current diagram before starting the server or terminal UI.
+    persist_graph(&json_file, &graph, true, None)?;
     let graph = Arc::new(RwLock::new(graph));
 
     // Create reload channel

@@ -18,6 +18,7 @@ Commands:
   - rl                  - Change the orientation of the graph to right to left
   - tb                  - Change the orientation of the graph to top to bottom
   - bt                  - Change the orientation of the graph to bottom to top
+  - style [name]        - choose business, story, or compact
   - j                   - print the json definition for this graph to the terminal
   - exit                - exit microdot
   - crit varname        - do a critical path analysis on the graph using <varname> as the cost

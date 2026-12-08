@@ -24,6 +24,7 @@ pub struct Graph {
     nodes: Vec<Node>,
     edges: Vec<Edge>,
     direction: Direction,
+    style: crate::NodeStyle,
     current_search: Option<Label>,
     current_node: Option<Id>,
 }
@@ -501,6 +502,14 @@ impl Graph {
 
     pub fn current_search(&self) -> Option<&Label> {
         self.current_search.as_ref()
+    }
+
+    pub fn style(&self) -> crate::NodeStyle {
+        self.style
+    }
+
+    pub fn set_style(&mut self, style: crate::NodeStyle) {
+        self.style = style;
     }
 
     pub fn direction(&self) -> Direction {

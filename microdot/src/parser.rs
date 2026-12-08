@@ -164,7 +164,12 @@ fn expand_edge<'a>() -> Parser<'a, u8, (String, String)> {
 }
 
 pub fn parse_line(line: Line) -> Command {
-    let text = &line.to_string().into_bytes();
+    let input = line.to_string();
+    let trimmed = input.trim();
+    if trimmed == "style" || trimmed.strip_prefix("style").is_some_and(|rest| rest.starts_with(char::is_whitespace)) {
+        return Command::Style { name: trimmed["style".len()..].trim().to_string() };
+    }
+    let text = &input.into_bytes();
 
     if let Ok(res) = insert_node().parse(text) {
         return GraphCommand::InsertNode {

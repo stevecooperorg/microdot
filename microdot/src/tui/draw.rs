@@ -122,7 +122,7 @@ fn draw_menu_dropdown(frame: &mut Frame, app: &App, menubar: Rect, body: Rect) {
         Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(t.focus_border))
-            .title(MenuGroup::ALL[app.menu_group].label()),
+            .title(if app.style_menu_open { "Node style" } else { MenuGroup::ALL[app.menu_group].label() }),
     );
     frame.render_widget(list, area);
 }

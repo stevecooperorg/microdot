@@ -21,6 +21,7 @@ pub mod web;
 pub enum Command {
     GraphCommand(GraphCommand),
     ShowHelp,
+    Style { name: String },
     Search { sub_label: Label },
     PrintJson,
     RenameNodeUnlabelled { id: Id },
@@ -37,6 +38,7 @@ impl Command {
     fn to_help_string(&self) -> String {
         match self {
             Command::GraphCommand(c) => c.to_help_string(),
+            Command::Style { .. } => "choose business, story, or compact".into(),
             Command::ShowHelp => "display this help".into(),
             Command::Search { sub_label } => {
                 format!("search for <{}> and highlight matching nodes", sub_label)

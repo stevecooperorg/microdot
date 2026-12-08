@@ -3,7 +3,7 @@ use anyhow::Result;
 use microdot_compose::{Composition, FontCollection};
 use microdot_core::graph::Graph;
 use microdot_layout::Rect;
-use microdot_nodes::{DisplayMode, Families, Template};
+use microdot_nodes::{DisplayMode, Families};
 use std::{fmt::Write, sync::LazyLock};
 
 pub(crate) static FONTS: LazyLock<FontCollection> = LazyLock::new(|| {
@@ -26,7 +26,7 @@ pub(crate) const FAMILIES: Families<'static> = Families {
 pub fn render_graph(graph: &Graph) -> Result<String> {
     let drawing = layout_graph(
         graph,
-        Template::Business,
+        crate::node_composition::template_for_style(graph.style()),
         DisplayMode::Interactive,
         FAMILIES,
         &FONTS,

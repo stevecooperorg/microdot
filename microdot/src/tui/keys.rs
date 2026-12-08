@@ -61,10 +61,22 @@ pub fn handle_key(app: &mut App, key: KeyEvent) -> bool {
 fn handle_menu(app: &mut App, key: KeyEvent) -> bool {
     let groups = MenuGroup::ALL.len();
     match key.code {
-        KeyCode::Esc | KeyCode::Char('`') => {
-            app.menu_open = false;
+        KeyCode::Esc if app.style_menu_open => {
+            app.style_menu_open = false;
+            app.menu_item = 0;
             false
         }
+        KeyCode::Esc | KeyCode::Char('`') => {
+            app.menu_open = false;
+            app.style_menu_open = false;
+            false
+        }
+        KeyCode::Left | KeyCode::Char('h') if app.style_menu_open => {
+            app.style_menu_open = false;
+            app.menu_item = 0;
+            false
+        }
+        KeyCode::Right | KeyCode::Char('l') if app.style_menu_open => false,
         KeyCode::Left | KeyCode::Char('h') => {
             if app.menu_group > 0 {
                 app.menu_group -= 1;
@@ -104,6 +116,7 @@ fn handle_menu(app: &mut App, key: KeyEvent) -> bool {
             }
             let action = items[app.menu_item.min(items.len() - 1)];
             app.menu_open = false;
+            app.style_menu_open = false;
             app.run_menu_action(action)
         }
         _ => false,
@@ -296,6 +309,21 @@ mod tests {
 
     fn key(c: char) -> KeyEvent {
         KeyEvent::from(KeyCode::Char(c))
+    }
+
+    #[test]
+    fn view_style_submenu_updates_graph_and_closes() {
+        let mut app = test_app();
+        app.menu_open = true;
+        app.menu_group = MenuGroup::ALL.iter().position(|group| *group == MenuGroup::View).unwrap();
+        app.menu_item = app.active_menu_items().iter().position(|action| *action == super::super::menu::MenuAction::Styles).unwrap();
+        handle_key(&mut app, KeyEvent::from(KeyCode::Enter));
+        assert!(app.menu_open && app.style_menu_open);
+        handle_key(&mut app, KeyEvent::from(KeyCode::Down));
+        handle_key(&mut app, KeyEvent::from(KeyCode::Enter));
+        assert!(!app.menu_open);
+        assert_eq!(app.graph.read().unwrap().style(), microdot_core::NodeStyle::Story);
+        assert!(app.dirty);
     }
 
     #[test]

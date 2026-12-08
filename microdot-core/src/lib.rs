@@ -5,9 +5,11 @@ pub mod graph;
 pub mod hash;
 pub mod labels;
 pub mod pet;
+pub mod style;
 pub mod util;
 
 pub use direction::Direction;
+pub use style::NodeStyle;
 
 macro_rules! new_string_type {
     ($id: ident) => {

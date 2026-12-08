@@ -56,6 +56,7 @@ impl MenuGroup {
                 MenuAction::Cost,
             ],
             MenuGroup::View => &[
+                MenuAction::Styles,
                 MenuAction::Relayout,
                 MenuAction::TruncateLabels,
                 MenuAction::NumericIds,
@@ -86,6 +87,10 @@ pub enum MenuAction {
     DirBt,
     CriticalPath,
     Cost,
+    Styles,
+    StyleBusiness,
+    StyleStory,
+    StyleCompact,
     Relayout,
     TruncateLabels,
     NumericIds,
@@ -114,6 +119,10 @@ impl MenuAction {
             MenuAction::DirBt => "Direction BT",
             MenuAction::CriticalPath => "Critical path…",
             MenuAction::Cost => "Cost…",
+            MenuAction::Styles => "Node style ›",
+            MenuAction::StyleBusiness => "Business",
+            MenuAction::StyleStory => "Story",
+            MenuAction::StyleCompact => "Compact",
             MenuAction::Relayout => "Relayout viz",
             MenuAction::TruncateLabels => "Truncate labels",
             MenuAction::NumericIds => "Numeric ids",
@@ -121,3 +130,9 @@ impl MenuAction {
         }
     }
 }
+
+pub const STYLE_ITEMS: &[MenuAction] = &[
+    MenuAction::StyleBusiness,
+    MenuAction::StyleStory,
+    MenuAction::StyleCompact,
+];

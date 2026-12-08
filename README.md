@@ -184,6 +184,10 @@ CTRL-D
 
 Microdot measures its node templates, lays out the graph and writes SVG directly. Use `j` to print the editable JSON.
 
+## Node styles
+
+Use `style business`, `style story`, or `style compact` to select a node design. Enter `style` to list the choices. The selection is saved with the graph. In the terminal interface, open **View → Node style** to choose a style.
+
 ## Orientation
 
 ![Fellowship of the Ring](./examples/readme_example_1.svg)

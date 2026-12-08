@@ -44,6 +44,19 @@ pub fn dispatch_command(
             let applied = graph.apply_command(graph_command);
             DispatchResult::default().msg(format!("({})", applied)).dirty()
         }
+        Command::Style { name } => {
+            match name.parse::<microdot_core::NodeStyle>() {
+                Ok(style) => {
+                    let mut graph = graph.write().unwrap();
+                    graph.set_style(style);
+                    DispatchResult::default().msg(format!("Node style set to {}", style.name())).dirty()
+                }
+                Err(()) => {
+                    let options = microdot_core::NodeStyle::ALL.map(|style| style.name()).join(", ");
+                    DispatchResult::default().msg(format!("Available styles: {options}"))
+                }
+            }
+        }
         Command::ShowHelp => DispatchResult::default().msg(include_str!("help.txt")),
         Command::RenameNodeUnlabelled { .. } => DispatchResult::default(),
         Command::Show => {

@@ -63,5 +63,6 @@
       "id": "n7",
       "label": "developer merges PR #SG_DEV"
     }
-  ]
+  ],
+  "style": "business"
 }
