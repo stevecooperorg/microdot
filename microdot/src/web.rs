@@ -1,4 +1,4 @@
-use axum::{http::StatusCode, Router};
+use axum::{http::{header, Request, StatusCode}, middleware::{self, Next}, response::Response, Router};
 use std::net::SocketAddr;
 use std::path::Path;
 use tower_http::services::ServeFile;
@@ -63,6 +63,7 @@ pub async fn run_web_server(
         .route("/", get(graph_page))
         .route("/html", get(graph_page))
         .route("/ws", ws_handler)
+        .layer(middleware::from_fn(fresh_graph_response))
         .with_state(clients.clone())
         .fallback(|| async { (StatusCode::NOT_FOUND, "Not Found") });
 
@@ -78,6 +79,20 @@ pub async fn run_web_server(
         .serve(app.into_make_service())
         .await
         .map_err(|e| e.into())
+}
+
+// Live diagrams may change several times within one filesystem timestamp.
+async fn fresh_graph_response(mut request: Request<axum::body::Body>, next: Next) -> Response {
+    let is_graph = request.uri().path() == "/svg";
+    if is_graph {
+        request.headers_mut().remove(header::IF_NONE_MATCH);
+        request.headers_mut().remove(header::IF_MODIFIED_SINCE);
+    }
+    let mut response = next.run(request).await;
+    if is_graph {
+        response.headers_mut().insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    }
+    response
 }
 
 async fn graph_page() -> impl axum::response::IntoResponse {
@@ -219,6 +234,21 @@ mod tests {
         assert_eq!(svg_response.status(), 200);
         let svg_text = svg_response.text().await.unwrap();
         assert_eq!(svg_text, svg_content);
+
+        let client = reqwest::Client::new();
+        let first = client.get(format!("http://localhost:{}/svg", port)).send().await.unwrap();
+        assert_eq!(first.headers()[header::CACHE_CONTROL], "no-store");
+        let etag = first.headers().get(header::ETAG).cloned();
+        std::fs::write(temp_dir.path().join("test.svg"), "<svg>new!</svg>").unwrap();
+        let mut request = client.get(format!("http://localhost:{}/svg", port))
+            .header(header::IF_MODIFIED_SINCE, "Wed, 01 Jan 2099 00:00:00 GMT");
+        if let Some(etag) = etag {
+            request = request.header(header::IF_NONE_MATCH, etag);
+        }
+        let fresh = request.send().await.unwrap();
+        assert_eq!(fresh.status(), StatusCode::OK);
+        assert_eq!(fresh.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(fresh.text().await.unwrap(), "<svg>new!</svg>");
 
         let json_response = reqwest::get(&format!("http://localhost:{}/json", port))
             .await

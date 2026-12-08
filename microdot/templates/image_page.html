@@ -154,17 +154,17 @@
                     newImg.onload = function() {
                         imageEl.src = newImg.src;
                         hideLoading();
-                        log('SVG reloaded successfully');
+                        console.log('SVG reloaded successfully');
                     };
                     newImg.onerror = function() {
-                        log('Failed to load new SVG');
+                        console.error('Failed to load new SVG');
                         hideLoading();
                     };
                     // Add cache-busting parameter to force reload
                     const timestamp = new Date().getTime();
                     newImg.src = `/svg?t=${timestamp}`;
                 } catch (error) {
-                    log(`Error reloading SVG: ${error}`);
+                    console.error(`Error reloading SVG: ${error}`);
                     hideLoading();
                 }
             }
