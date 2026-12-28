@@ -305,8 +305,16 @@ impl Display for VariableValue {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum TimeUnit {
+    Minute,
+    Hour,
+    Day,
+    Month,
+    Year,
+}
 
+#[derive(Debug, Clone)]
 pub enum Time {
     Minute(i32),
     Hour(i32),
@@ -345,10 +353,14 @@ impl Add for Time {
     type Output = Self;
 
     fn add(self, other: Self) -> Self {
-        let m1 = self.to_minutes();
-        let m2 = other.to_minutes();
-        let total = m1 + m2;
-        Time::Minute(total)
+        match (self, other) {
+            (Time::Minute(a), Time::Minute(b)) => Time::Minute(a + b),
+            (Time::Hour(a), Time::Hour(b)) => Time::Hour(a + b),
+            (Time::Day(a), Time::Day(b)) => Time::Day(a + b),
+            (Time::Month(a), Time::Month(b)) => Time::Month(a + b),
+            (Time::Year(a), Time::Year(b)) => Time::Year(a + b),
+            (a, b) => Time::Minute(a.to_minutes() + b.to_minutes()),
+        }
     }
 }
 
@@ -362,15 +374,65 @@ impl Eq for Time {}
 
 impl Display for Time {
     fn fmt(&self, f: &mut Formatter) -> std::fmt::Result {
-        let mut remaining = self.to_minutes();
-        let years = remaining / YEAR;
-        remaining -= years * YEAR;
-        let months = remaining / MONTH;
-        remaining -= months * MONTH;
-        let days = remaining / DAY;
-        remaining -= days * DAY;
-        let hours = remaining / HOUR;
-        remaining -= hours * HOUR;
+        // Avoid eagerly promoting an explicitly specified unit (e.g. `20d`) into
+        // larger units like `1 month`. For minute-based / mixed-unit totals, cap
+        // automatic roll-up at days so sub-day arithmetic stays readable without
+        // aggressively jumping to months or years.
+        let max_unit = match self {
+            Time::Minute(_) => TimeUnit::Day,
+            Time::Hour(_) => TimeUnit::Hour,
+            Time::Day(_) => TimeUnit::Day,
+            Time::Month(_) => TimeUnit::Month,
+            Time::Year(_) => TimeUnit::Year,
+        };
+        write!(f, "{}", self.format_with_max_unit(max_unit))
+    }
+}
+
+impl Time {
+    pub fn unit(&self) -> TimeUnit {
+        match self {
+            Time::Minute(_) => TimeUnit::Minute,
+            Time::Hour(_) => TimeUnit::Hour,
+            Time::Day(_) => TimeUnit::Day,
+            Time::Month(_) => TimeUnit::Month,
+            Time::Year(_) => TimeUnit::Year,
+        }
+    }
+
+    pub fn format_with_max_unit(&self, max_unit: TimeUnit) -> String {
+        let total_minutes = self.to_minutes();
+        let negative = total_minutes < 0;
+        let mut remaining = total_minutes.abs();
+
+        let years = if max_unit >= TimeUnit::Year {
+            let v = remaining / YEAR;
+            remaining -= v * YEAR;
+            v
+        } else {
+            0
+        };
+        let months = if max_unit >= TimeUnit::Month {
+            let v = remaining / MONTH;
+            remaining -= v * MONTH;
+            v
+        } else {
+            0
+        };
+        let days = if max_unit >= TimeUnit::Day {
+            let v = remaining / DAY;
+            remaining -= v * DAY;
+            v
+        } else {
+            0
+        };
+        let hours = if max_unit >= TimeUnit::Hour {
+            let v = remaining / HOUR;
+            remaining -= v * HOUR;
+            v
+        } else {
+            0
+        };
 
         let mut result = vec![];
         if years > 0 {
@@ -404,11 +466,15 @@ impl Display for Time {
                 if remaining == 1 { "" } else { "s" }
             ));
         }
-        write!(f, "{}", result.join(" "))
-    }
-}
 
-impl Time {
+        let formatted = result.join(" ");
+        if negative && !formatted.is_empty() {
+            format!("-{}", formatted)
+        } else {
+            formatted
+        }
+    }
+
     pub fn to_minutes(&self) -> i32 {
         match self {
             Time::Minute(m) => *m,
@@ -1069,6 +1135,24 @@ mod time_tests {
 
         let time = Time::Day(1) + Time::Hour(1) + Time::Minute(15);
         assert_eq!(format!("{}", time), "1 day 1 hour 15 minutes");
+    }
+
+    #[test]
+    fn it_does_not_over_eagerly_round_days_to_months() {
+        let var = Variable::parse("$elapsed=20d").unwrap();
+        assert_eq!(format!("{}", var), "elapsed=20 days");
+
+        let time = Time::Day(20);
+        assert_eq!(format!("{}", time), "20 days");
+        assert_eq!(time.format_with_max_unit(TimeUnit::Month), "1 month");
+        assert_eq!(time.format_with_max_unit(TimeUnit::Hour), "160 hours");
+
+        let summed_days = Time::Day(12) + Time::Day(8);
+        assert_eq!(format!("{}", summed_days), "20 days");
+
+        let explicit_hours = Time::Hour(16);
+        assert_eq!(format!("{}", explicit_hours), "16 hours");
+        assert_eq!(explicit_hours.format_with_max_unit(TimeUnit::Day), "2 days");
     }
 }
 
